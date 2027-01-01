@@ -1,3 +1,4 @@
+
 name: Build ADras Skin Manager
 
 on:
@@ -10,53 +11,59 @@ jobs:
     runs-on: macos-15
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Extract project
+      - name: Extract source
         run: |
           unzip -o ADrasSkinManager-iOS-project.zip -d extracted
           SOURCE=$(find extracted -name "ADrasSkinManagerApp.swift" -print -quit)
           test -n "$SOURCE"
           cp "$SOURCE" ./ADrasSkinManagerApp.swift
 
-      - name: Generate Xcode project
+      - name: Create Xcode project
         run: |
           cat > project.yml <<'EOF'
           name: ADrasSkinManager
           options:
             bundleIdPrefix: com.adras
+          settings:
+            base:
+              SWIFT_VERSION: "5.0"
+              IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+              GENERATE_INFOPLIST_FILE: YES
+              INFOPLIST_KEY_CFBundleDisplayName: "ADras Skin"
+              INFOPLIST_KEY_UILaunchScreen_Generation: YES
+              TARGETED_DEVICE_FAMILY: "1,2"
           targets:
             ADrasSkinManager:
               type: application
               platform: iOS
-              deploymentTarget: "17.0"
               sources:
                 - ADrasSkinManagerApp.swift
               settings:
                 base:
                   PRODUCT_BUNDLE_IDENTIFIER: com.adras.skinmanager
-                  SWIFT_VERSION: "5.0"
-                  TARGETED_DEVICE_FAMILY: "1,2"
+                  DEBUG_INFORMATION_FORMAT: dwarf
           EOF
+
           xcodegen generate
 
       - name: Build iOS app
         run: |
-          xcodebuild \
+          xcodebuild clean build \
             -project ADrasSkinManager.xcodeproj \
             -scheme ADrasSkinManager \
             -sdk iphoneos \
             -configuration Release \
             -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+            CODE_SIGNING_ALLOWED=NO
 
-      - name: Upload build artifact
+      - name: Upload app
         uses: actions/upload-artifact@v4
         with:
-          name: ADrasSkinManager-iOS-build
+          name: ADrasSkinManager-app
           path: build/Build/Products/Release-iphoneos/ADrasSkinManager.app

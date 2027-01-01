@@ -1,0 +1,62 @@
+name: Build ADras Skin Manager
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Extract project
+        run: |
+          unzip -o ADrasSkinManager-iOS-project.zip -d extracted
+          SOURCE=$(find extracted -name "ADrasSkinManagerApp.swift" -print -quit)
+          test -n "$SOURCE"
+          cp "$SOURCE" ./ADrasSkinManagerApp.swift
+
+      - name: Generate Xcode project
+        run: |
+          cat > project.yml <<'EOF'
+          name: ADrasSkinManager
+          options:
+            bundleIdPrefix: com.adras
+          targets:
+            ADrasSkinManager:
+              type: application
+              platform: iOS
+              deploymentTarget: "17.0"
+              sources:
+                - ADrasSkinManagerApp.swift
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.adras.skinmanager
+                  SWIFT_VERSION: "5.0"
+                  TARGETED_DEVICE_FAMILY: "1,2"
+          EOF
+          xcodegen generate
+
+      - name: Build iOS app
+        run: |
+          xcodebuild \
+            -project ADrasSkinManager.xcodeproj \
+            -scheme ADrasSkinManager \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ADrasSkinManager-iOS-build
+          path: build/Build/Products/Release-iphoneos/ADrasSkinManager.app
